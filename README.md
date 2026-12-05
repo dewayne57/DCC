@@ -19,7 +19,7 @@ The layout controller owns authoritative desired state. Power stations maintain 
 | **Layout Controller (LC)** | Authoritative device state, cab requests, ownership, routing, configuration, authorization and diagnostics. The command station. | `Layout Controller (LC)/` |
 | **Intelligent Power Station (IPS)** | Local DCC construction, timing engine, H-bridge, current/voltage/temperature monitoring and protection. Can operate in AUTO mode (with coordinator election) or LEGACY mode (conventional booster). | `Intelligent Power Station (IPS)/` |
 | **Coordinator Bus Hub (CBH)** | Active multiport distribution, timing regeneration and branch fault containment for star/tree topologies. | `Coordinator Bus Hub (CBH)/` |
-| **Command Station Cab (CAB)** | Handheld or panel-mounted operator interface for controlling locomotives, functions and other layout controls. | `CAB/` |
+| **Command Station Cab (CAB)** | Handheld or panel-mounted operator interface for controlling locomotives, functions and other layout controls. | `Command Station (CAB)/` |
 | **Accessory Controller (AC)** | Operates turnouts, signals, lighting or other layout devices. | `Accessory Controller (AC)/` |
 | **Feedback Controller (FC)** | Reports occupancy, sensors, RailCom data and other observed conditions. | `Feedback Controller (FC)/` |
 | **Regional Gateway (RG)** | Routes application messages between independently protected network segments for large layouts. | `Regional Gateway (RG)/` |
