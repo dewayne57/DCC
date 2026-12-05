@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "DH_Ferrite_Cores") (type "KiCad") (uri "T:/KiCad/Footprints/DH_Ferrite_Cores.pretty") (options "") (descr ""))
+)
