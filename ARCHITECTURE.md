@@ -1,7 +1,7 @@
-# Distributed Model Railroad Control System
+# OpenRailFabric — Distributed Model Railroad Control System
 ## System Architecture and Engineering Guidelines
 
-**Revision:** 0.2 — Coordinator bus topology and protection  
+**Revision:** 0.5 — OpenRailFabric project namespace  
 **Status:** Draft, subject to engineering validation  
 **Date:** 2026-12-05
 
@@ -38,14 +38,20 @@ The layout controller owns authoritative desired state. Power stations maintain 
 ```mermaid
 flowchart TD
     CAB[Wired cabs] --> LC[Layout controller]
-    PC[PC / operator interface] <--> LC
-    WG[Optional wireless gateway] <--> LC
+    PC[PC / 
+        operator interface] <--> LC
+    WG[Optional 
+        wireless gateway] <--> LC
     LC <--> BB[Control backbone]
-    BB <--> G1[Regional gateway / group network]
+    BB <--> G1[Regional gateway /
+         group network]
     BB <--> G2[Other regions]
-    G1 <--> PS1[Power station - elected coordinator]
-    G1 <--> PS2[Power station - follower]
-    G1 <--> AC[Accessory and feedback nodes]
+    G1 <--> PS1[Power station - 
+        elected coordinator]
+    G1 <--> PS2[Power station - 
+        follower]
+    G1 <--> AC[Accessory and 
+        feedback nodes]
     PS1 -->|Clock and SYNC| PS2
     PS1 --> D1[Power district 1]
     PS2 --> D2[Power district 2]
@@ -101,7 +107,7 @@ Physical mode selection is preferred. Removable coordinator bus termination plug
 
 ## 7. Coordinator election and failover
 
-All AUTO power stations use identical hardware and firmware. Each has a stable unique hardware identity and can generate or receive timing.
+All AUTO power stations use identical hardware and firmware. Each has a permanent 128-bit device UUID and can generate or receive timing.
 
 ### 7.1 Startup
 
@@ -109,7 +115,7 @@ All AUTO power stations use identical hardware and firmware. Each has a stable u
 2. Listen for valid coordinator announcements for the configured group.
 3. If a valid coordinator exists, join as follower and acquire state.
 4. If no valid announcement arrives before timeout, enter candidate state, not immediately timing-master state.
-5. Arbitrate ownership on the control network using unique identities; resolve simultaneous claims before enabling timing transmitters.
+5. Arbitrate ownership on the control network using permanent device UUIDs; resolve simultaneous claims before enabling timing transmitters.
 6. Establish exclusive timing ownership, announce the new coordinator session, and initialize timing and packet scheduling.
 7. Enable track output only after state, timing, polarity and authorization checks pass.
 
@@ -117,7 +123,7 @@ All AUTO power stations use identical hardware and firmware. Each has a stable u
 
 Periodic coordinator announcements identify the group, current master ID, session/generation, sequence and status. A different master ID or inconsistent session triggers conflict handling. A session identifier must distinguish resets and successive coordinator terms; stale messages must not restore old authority.
 
-CAN/CAN FD is the preferred candidate for group communications because it supports nondestructive arbitration. Election identifiers must be unique within the arbitration domain; truncating hardware IDs is insufficient. Hardware arbitration resolves simultaneous frames, not ownership by itself: the election protocol must define a claim window, winner confirmation, cancellation of losing claims and conflict handling. A single-node CAN installation must be supported despite lack of a second node to acknowledge frames.
+CAN/CAN FD is the preferred candidate for group communications because it supports nondestructive arbitration. Election identifiers must be unique within the arbitration domain; truncating UUIDs into CAN identifiers is insufficient. Among equally eligible candidates in a confirmed election, the lexicographically lowest full UUID (unsigned network-order bytes) wins. An existing valid coordinator is not preempted by a lower UUID. Hardware arbitration resolves simultaneous frames, not ownership by itself: the election protocol must define a claim window, winner confirmation, cancellation of losing claims and conflict handling. A single-node CAN installation must be supported despite lack of a second node to acknowledge frames.
 
 ### 7.3 Failover
 
@@ -245,14 +251,47 @@ A true closed redundant ring is not supported by the baseline passive IPS interf
 
 ## 10. Identity, discovery and configuration
 
-- Use stable unique hardware identities and automatically assigned or discovered network addresses.
+- All intelligent network-capable devices shall possess a permanent 128-bit UUID conforming to RFC 9562 and automatically assigned or discovered local network addresses.
 - Distinguish permanent identity, local network address, group/domain assignment and session identity.
 - Advertise device type, hardware/firmware revision, capabilities, limits, group and current role.
 - Default all intelligent stations to one group; permit descriptive names and advanced assignments through the controller.
 - Detect duplicate identities and incompatible protocol versions; do not silently operate with ambiguous ownership.
 - Use versioned messages and capability negotiation to support mixed hardware and firmware generations.
-- Candidate logical fields: 16-bit group/node IDs, 32-bit packet sequence and generation, 64-bit or longer unique identity. These are not finalized and do not define physical capacity.
+- Candidate logical fields: 16-bit group/node IDs, 32-bit packet sequence and generation, 128-bit permanent UUID. These are not finalized and do not define physical capacity.
 - A 29-bit extended CAN identifier and CAN FD payloads are candidates; finalize priority, routing, identity and message allocation together.
+
+### 10.1 Permanent device identity
+
+- The UUID shall remain independent of product type, hardware/firmware revision, operating mode, network address, group and coordinator role.
+- Firmware updates, configuration resets and ordinary factory resets shall preserve the UUID. Replacing a processor with a factory-derived identity changes the device UUID; transferring configuration to replacement hardware is a separate explicit operation.
+- Factory-derived UUIDs should use UUID version 5 (SHA-1 name-based UUID). Devices without a suitable factory identifier should use a provisioned UUID version 4 generated by a trusted random source, preferably on the programming host, and stored in a protected nonvolatile identity record.
+- Identical firmware images should be usable on all units of a given hardware type. No manual ID selection or centralized serial allocation is required for factory-derived identities.
+- A UUID is an identifier, not an authentication credential. Detect and quarantine duplicate identities; inhibit conflicting authority or outputs until the conflict is resolved. Do not assume that a hash guarantees uniqueness.
+
+### 10.2 Project namespace and deterministic UUID generation
+
+The project name is OpenRailFabric (ORF), an open-source, open-hardware, distributed and extensible model railroad control platform. The intended domain is `openrailfabric.org`; registration and GitHub organization availability remain unconfirmed.
+
+The Java root package and project naming namespace shall be `org.openrailfabric`. The UUID name namespace shall be derived once using UUIDv5 with the standard DNS namespace UUID (`6ba7b810-9dad-11d1-80b4-00c04fd430c8`) and the exact UTF-8 name `org.openrailfabric`. The resulting project namespace UUID is `1aea32dc-35c0-5014-b39b-ab267f89dbd0`; publish and freeze this constant in the protocol specification; the Java package name and UUID namespace serve different purposes.
+
+For factory-derived identities, use UUIDv5(project namespace UUID, canonical hardware identifier). The canonical name shall consist of an immutable hardware identifier scheme prefix, a colon, and lowercase hexadecimal bytes in the scheme's documented order, without separators or whitespace. Specify the prefix, byte order, significant bits and length for each supported hardware identifier scheme before release. Once assigned, never reinterpret a scheme or change the namespace. Do not include mutable metadata.
+
+UUIDv5 hashes the 16 namespace bytes in network order followed by the UTF-8 canonical name using SHA-1, takes the first 16 digest bytes, then sets the version nibble to 5 and RFC variant bits to binary 10. Store and compare UUIDs as 16 unsigned bytes in network order; use the usual 8-4-4-4-12 lowercase hexadecimal representation for diagnostics and configuration. Java implementations shall not substitute Java's standard nameUUIDFromBytes method, which generates version 3.
+
+### 10.3 Hardware implementation candidates
+
+| Platform | Preferred identity source |
+|---|---|
+| PIC18F47Q43 | Factory-programmed Microchip Unique Identifier (MUI) in Device Information Area, transformed into UUIDv5 at startup |
+| PIC16F18877 or other PIC lacking a verified suitable MUI | Host-generated UUIDv4 provisioned into protected EEPROM or reserved nonvolatile memory |
+| Other MCU with reliable factory UID | UUIDv5 using a documented hardware identifier scheme |
+| PC-based controller | UUIDv4 persisted in instance configuration |
+
+For the PIC18F47Q43, the firmware should read the factory MUI using the supported program-memory table-read mechanism and calculate UUIDv5 once at initialization. Confirm the exact DIA address, meaningful identifier bits, byte order and manufacturer uniqueness caveats against the selected device datasheet and silicon revision before implementation. A factory-derived identity requires no EEPROM storage. A provisioned identity record should have validity metadata and integrity checking, be preserved across programming and resets, and never be silently regenerated on corruption. Invalid or missing identity shall prevent normal network participation until corrected.
+
+### 10.4 Network use
+
+Transmit the complete 16-byte UUID during discovery, registration, coordinator election, synchronization of coordinator identity, address assignment, conflict resolution and diagnostics. Routine traffic should use assigned compact local addresses (candidate 16-bit node IDs). The addressing protocol shall bind those addresses to full UUIDs and the current session; do not use a truncated UUID as the sole identity or arbitration key. Classic CAN requires fragmentation or a suitable multi-frame exchange for a full UUID; CAN FD can carry it in one frame subject to the final message format.
 
 ## 11. State consistency and message recovery
 
@@ -337,6 +376,16 @@ Maintain bounded diagnostic logs with timestamp or monotonic time, event code, r
 
 ## 15. Firmware and software engineering
 
+### 15.1 Implementation languages
+
+- All microcontroller firmware shall be written in C, including application firmware, bootloaders, drivers, protocol handlers and embedded diagnostics. Prefer portable C for common logic and isolate device-specific registers, interrupts and peripherals behind hardware abstraction interfaces.
+- All project-developed host-side application code shall be written in Java under `org.openrailfabric`, including layout controller software when hosted on a computer, operator/configuration applications, diagnostics, firmware programming and update tools, protocol generators, simulators and host-side tests.
+- Use MPLAB X and XC8 as the preferred initial PIC development toolchain; JavaFX is a candidate for graphical host applications. External vendor programming tools may be invoked by Java applications. Build configuration, declarative protocol specifications and documentation are not application code.
+- Maintain a common language-independent protocol specification and shared test vectors; generate C and Java definitions/codecs where practical, with explicit serialization rather than relying on native C structure layout.
+
+### 15.2 General engineering guidelines
+
+- Java software shall use the root package namespace `org.openrailfabric`; candidate subpackages include `.protocol`, `.identity`, `.controller`, `.cab`, `.config`, `.diagnostics` and `.ui`. Keep shared protocol and identity logic independent of the user interface and transport implementation.
 - Separate hardware abstraction, transport, state management, scheduling, signaling and protection modules.
 - Share protocol codecs, fault handling and test vectors across device types where practical.
 - Keep hard real-time signaling independent of host operating-system scheduling.
@@ -361,6 +410,8 @@ Build a current-limited bench fixture with dummy loads and instrumented outputs 
 - [ ] Unpowered devices, brownouts, resets and stuck transmitters
 - [ ] Dropped, duplicated, delayed, reordered and corrupted application messages
 - [ ] State snapshot interruption, revision mismatch and counter wraparound
+- [ ] UUID generation against shared firmware/Java test vectors, byte order, version and variant bits
+- [ ] Identity persistence across reprogramming, resets and power loss; missing/corrupt identity and duplicate UUID detection
 - [ ] Single-node startup, simultaneous coordinator startup and late joins
 - [ ] Coordinator reset, loss, conflicting IDs and former master return
 - [ ] Network partition and reconnection, including controller restart and expired leases
@@ -403,6 +454,7 @@ Candidate licenses discussed: Apache-2.0 for software, CERN-OHL-S-2.0 for hardwa
 |---|---|
 | Network | CAN vs CAN FD details, cab compatibility, segment limits, addressing, bandwidth, active hub implementation and future ring feasibility |
 | Timing | Clock rate, SYNC semantics, packet duration, phase alignment, multi-group distribution and cutouts |
+| Identity | Finalize hardware identifier scheme prefixes and encoding, PIC MUI validation, provisioning workflow and cross-platform test vectors |
 | Election | Unique claim encoding, single-node operation, election window, session handling and hardware ownership |
 | Partition safety | Authorization/fencing protocol, controller failure and restart, safe reconnection |
 | Packet scheduling | Descriptor format, deterministic packet construction, digest, queue and refresh policies |
@@ -410,7 +462,7 @@ Candidate licenses discussed: Apache-2.0 for software, CERN-OHL-S-2.0 for hardwa
 | User safety | Emergency stop, locomotive ownership, cab loss, automatic restart and legacy behavior |
 | Hardware | MCU/timer or programmable logic, H-bridge topology and protection component selection |
 | Interoperability | Verify standards, licensing and conformance tests |
-| Project | Final name, licenses, repository layout and release milestones |
+| Project | Domain and GitHub organization availability, licenses, repository layout and release milestones |
 
 ## 20. Suggested implementation sequence
 
